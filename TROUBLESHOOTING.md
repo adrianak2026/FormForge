@@ -174,21 +174,88 @@ legacy-peer-deps=true
 
 ---
 
-### ❌ Error: `ERROR Could not find compiled Open Next config`
+### ❌ Error: `ERROR Could not find compiled Open Next config, did you run the build command?`
 
 #### Cause:
-Wrangler is calling standard compile sequences instead of OpenNext.
+This happens when you run a deploy command like `npx wrangler deploy` (or deploy via Cloudflare Pages) but Wrangler cannot find the compiled OpenNext files in the `.open-next` directory. It usually occurs when:
+1. The build script in `package.json` was run as `next build` instead of generating the worker assets, OR
+2. There is a configuration mismatch between your `package.json` build command and wrangler's build configuration.
 
-#### Fix:
-Ensure that `wrangler.toml` contains the custom build script path:
-```toml
-[build]
-command = "opennextjs-cloudflare build"
-```
+#### Correct Fix & Setup:
+To prevent compilation issues, configure your files exactly like this:
+* **`package.json`**:
+  ```json
+  "scripts": {
+    "build": "next build",
+    "deploy": "opennextjs-cloudflare build && wrangler deploy"
+  }
+  ```
+* **`wrangler.jsonc` & `wrangler.toml`**:
+  ```json
+  "build": {
+    "command": "npm run build"
+  }
+  ```
+With this setup, the flow is:
+1. Cloudflare/Wrangler triggers the deployment.
+2. Wrangler executes the build command `npm run build` which runs the standard `next build` (Next.js compilation).
+3. OpenNext wraps the compiled Next.js build into Cloudflare Worker assets under `.open-next` directory.
+4. Wrangler uploads and deploys the contents of `.open-next`.
 
 ---
 
-## 3. Operations Support
+### ❌ Error: Build Infinite Recursion / Deploy Loop (Baar-baar build loop hona)
 
-- 🔒 **Zero Paid Services**: D1 Database and Workers scale completely under Cloudflare free plans.
-- 📋 **Owner-Only Register**: Registration closes automatically after the first user signs up.
+#### Cause:
+If you set the build command in `package.json` to `"opennextjs-cloudflare build"` **AND** set the build command in `wrangler.jsonc` / `wrangler.toml` to `"opennextjs-cloudflare build"`, it triggers a circular loop:
+`Wrangler Build` ➔ runs `opennextjs-cloudflare build` ➔ runs `@opennextjs/cloudflare` ➔ reads wrangler configuration ➔ runs wrangler build command (`opennextjs-cloudflare build`) again.
+
+#### Fix:
+Ensure that `package.json`'s `"build"` script is set to `"next build"` and Wrangler's build command is set to `"npm run build"`. This separates the Next.js compile task from the Wrangler deployment process and breaks the loop.
+
+---
+
+## 3. Database Separation Guide (Dono apps ka data same na ho)
+
+If you deploy two separate workers (e.g., `formforgetesting` and `formforgev1`) but they display the exact same submissions, users, and dashboard data, it means they are **sharing the same D1 Database ID**.
+
+To make them completely independent:
+
+1. **Create a new D1 database** in your Cloudflare account:
+   ```bash
+   npx wrangler d1 create <new-db-name>
+   ```
+2. Copy the newly generated **Database ID** (UUID format: `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`).
+3. Update your **`wrangler.jsonc`** or **`wrangler.toml`** file in the new folder:
+   * Change the Worker `name` (e.g., `name = "formforgetesting"`).
+   * Paste the new `database_id` under the `[[d1_databases]]` array.
+   ```toml
+   name = "formforgetesting"
+
+   [[d1_databases]]
+   binding = "DB"
+   database_name = "formforge-db"
+   database_id = "YOUR-NEW-DATABASE-ID-HERE"
+   migrations_dir = "migrations"
+   ```
+4. Deploy the second app. It will now connect to its own empty database.
+
+---
+
+## 4. Fresh Clone Setup Checklist
+
+When cloning this repository to a new machine or account, follow this checklist:
+
+1. **Install Dependencies**:
+   ```bash
+   npm install   # or bun install
+   ```
+2. **First Time Deploy**:
+   * Set your `name` in `wrangler.jsonc` (this determines your deployment URL: `https://<name>.<subdomain>.workers.dev`).
+   * Leave `database_id` empty (`""`) if you want Cloudflare's one-click deploy to automatically create and bind a database for you, **OR** put your manual D1 Database ID if you want to connect to a specific existing database.
+   * Run the deployment:
+     ```bash
+     npm run deploy
+     ```
+3. **Database Schema Sync**:
+   * When deploying for the first time, FormForge auto-creates its schema on the first API request. Simply visit `https://your-worker.workers.dev/dashboard` to register your admin user and initialize the database.
