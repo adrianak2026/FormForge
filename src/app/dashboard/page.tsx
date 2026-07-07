@@ -740,7 +740,7 @@ function SettingsTab({ user }: { user: User }) {
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <a href="/docs.html" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-cyan-200 hover:bg-white/10">📚 Full Documentation</a>
         <a href="/guide.html" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-cyan-200 hover:bg-white/10">📖 Hinglish Deploy Guide</a>
-        <a href="https://github.com/SudhirDevOps1/FormForge" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-cyan-200 hover:bg-white/10">💻 GitHub Repository</a>
+        <a href="https://github.com/adrianak2026/FormForge" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-cyan-200 hover:bg-white/10">💻 GitHub Repository</a>
         <a href="/api/health" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-cyan-200 hover:bg-white/10">🏥 Health Check API</a>
       </div>
     </section>
